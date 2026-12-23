@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import { Popup, NavBar, InfiniteScroll, Empty } from "antd-mobile";
 import { ChevronRight, MapPin, MapPinOff } from "lucide-react";
 import dynamic from "next/dynamic";
-import { more } from "./actions";
+
 import type { LogEntry, Roll } from "../lib/schema";
 const MapView = dynamic(() => import("./map"), { ssr: false });
 const fields: Record<string, string> = {
@@ -92,33 +92,25 @@ export default function Timeline({
   roll?: number;
   rolls?: Roll[];
 }) {
-  const [rows, set] = useState(logs),
-    [selected, select] = useState<LogEntry>(),
+  const [selected, select] = useState<LogEntry>(),
     [kind, filter] = useState(""),
     [id, pick] = useState(roll),
-    [has, next] = useState(logs.length === 30),
-    [busy, lock] = useState(false);
-  async function load(r?: number, k?: string, cursor?: number) {
-    lock(true);
-    try {
-      const page = await more(r, k || undefined, cursor);
-      set((old) => (cursor ? [...old, ...page] : page));
-      next(page.length === 30);
-      pick(r);
-      filter(k || "");
-    } finally {
-      lock(false);
-    }
+    [limit, showMore] = useState(30);
+  const filtered = logs.filter(
+    (x) => (!id || id === x.rollId) && (!kind || kind === x.kind),
+  );
+  const rows = filtered.slice(0, limit),
+    has = filtered.length > limit;
+  function load(r?: number, k?: string) {
+    pick(r);
+    filter(k || "");
+    showMore(30);
   }
   return (
     <>
       {rolls && (
         <div className="filters">
-          <select
-            disabled={busy}
-            value={kind}
-            onChange={(e) => load(id, e.target.value)}
-          >
+          <select value={kind} onChange={(e) => load(id, e.target.value)}>
             <option value="">全部操作</option>
             {[
               "新增胶卷",
@@ -133,7 +125,6 @@ export default function Timeline({
             ))}
           </select>
           <select
-            disabled={busy}
             value={id || ""}
             onChange={(e) => load(Number(e.target.value) || undefined, kind)}
           >
@@ -162,7 +153,7 @@ export default function Timeline({
       {has && (
         <InfiniteScroll
           hasMore={has}
-          loadMore={() => load(id, kind, rows.at(-1)?.id)}
+          loadMore={async () => showMore((n) => n + 30)}
         />
       )}
       {selected && (

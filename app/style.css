@@ -444,3 +444,31 @@ body .adm-dialog-button {
   display: block;
   margin-top: 5px;
 }
+.start {
+  text-align: center;
+  margin: 18vh auto;
+}
+.start img {
+  border-radius: 16px;
+}
+.start button {
+  background: #ffca36;
+  padding: 10px 24px;
+  border-radius: 10px;
+}
+.sync {
+  position: fixed;
+  bottom: calc(59px + env(safe-area-inset-bottom));
+  right: 8px;
+  z-index: 6;
+  font-size: 11px;
+  color: #685124;
+  background: #fff1c5;
+  padding: 4px 9px;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px #0001;
+}
+.sync.warn {
+  color: #a52716;
+  background: #ffded7;
+}

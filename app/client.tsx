@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+
+function useRouter() {
+  const push = (path: string) => {
+    location.hash = path;
+  };
+  return { push, replace: (path: string) => location.replace("#" + path) };
+}
 import {
   Button,
   Dialog,
@@ -28,7 +33,7 @@ import {
 } from "lucide-react";
 import dayjs from "dayjs";
 import type { LogEntry, Roll, Model } from "../lib/schema";
-import { save } from "./actions";
+import { save } from "../lib/local";
 import dynamic from "next/dynamic";
 const Timeline = dynamic(() => import("./timeline"), { ssr: false });
 import { createRoot } from "react-dom/client";
@@ -123,10 +128,10 @@ function useWrite() {
       });
       if (result.id) {
         done(result.id);
-        Toast.show("已保存");
+        Toast.show("已存本机");
       } else Toast.show(result.error || "保存失败");
     } catch {
-      Toast.show("网络异常，请刷新核对");
+      Toast.show("本机保存失败，请重试");
     } finally {
       pending.current = false;
       lock(false);
@@ -533,7 +538,7 @@ export default function Client({
     detail = route.startsWith("rolls/");
   const card = (a: Roll) => (
     <div key={a.id} className="card">
-      <Link href={"/rolls/" + a.id}>
+      <a href={"#/rolls/" + a.id}>
         <Cover src={model(a).cover} />
         <div className="info">
           <b>{a.code}</b>
@@ -550,7 +555,7 @@ export default function Client({
             {Math.round((a.left / a.total) * 100)}%
           </div>
         </div>
-      </Link>
+      </a>
       <Button color="primary" onClick={() => open(a)}>
         更新张数
       </Button>
@@ -564,9 +569,9 @@ export default function Client({
             <Back title="胶卷详情" />
             {card(r)}
             <article>
-              <Link className="edit" href={"/" + route + "/edit"}>
+              <a className="edit" href={"#/" + route + "/edit"}>
                 编辑胶卷 ›
-              </Link>
+              </a>
               <p>
                 ISO {model(r).iso} ·{" "}
                 {r.price == null

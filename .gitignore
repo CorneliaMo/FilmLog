@@ -5,3 +5,4 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 *.db*
+public/sw.js

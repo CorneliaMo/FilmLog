@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/precache.mjs",
     "start": "next start",
     "test": "node --test tests/*.ts"
   },
@@ -12,6 +12,7 @@
     "antd-mobile": "^5.43.0",
     "better-sqlite3": "^13.2.0",
     "dayjs": "^1.11.23",
+    "dexie": "^4.4.7",
     "drizzle-orm": "^0.45.4",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.96.0",
