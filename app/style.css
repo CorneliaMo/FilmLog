@@ -1,0 +1,426 @@
+:root:root {
+  --adm-color-primary: #ffbf1c;
+  --adm-font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --adm-font-size-main: 15px;
+  --bg: #f6f6f5;
+  --muted: #626264;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #171715;
+  background: var(--bg);
+  font: 15px/1.4 var(--adm-font-family);
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  padding: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+svg {
+  vertical-align: middle;
+}
+main,
+.record {
+  padding: calc(10px + env(safe-area-inset-top)) 13px
+    calc(82px + env(safe-area-inset-bottom));
+}
+header,
+h1,
+.status,
+.bar,
+label,
+.model,
+.event,
+.filters,
+.shortcuts,
+.card a {
+  display: flex;
+  align-items: center;
+}
+header,
+.filters,
+label,
+.shortcuts {
+  justify-content: space-between;
+}
+header {
+  margin: 6px 4px 15px;
+}
+h1 {
+  font-size: 26px;
+  margin: 0;
+  gap: 7px;
+  letter-spacing: -0.6px;
+}
+h1 svg,
+.status svg {
+  color: #e99e00;
+}
+h1 svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 2.8;
+}
+body .adm-button-primary {
+  color: #15130b;
+  font-weight: 650;
+  --background-color: #ffca36;
+  --border-color: transparent;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.adm-button svg {
+  margin-right: 4px;
+}
+body .adm-button-block {
+  height: 50px;
+  font-size: 18px;
+}
+.adm-search-bar {
+  --background: white;
+  --border-radius: 12px;
+  --height: 40px;
+}
+.adm-search-bar input {
+  font-size: 16px;
+}
+.adm-tabs {
+  --active-title-color: #151515;
+  --active-line-color: #ffb909;
+  --title-font-size: 16px;
+  margin: 6px 0 10px;
+}
+.adm-tabs .adm-tabs-tab-list {
+  justify-content: flex-start;
+  gap: 18px;
+}
+.adm-tabs .adm-tabs-tab-wrapper {
+  flex: none;
+  padding: 0 6px;
+  color: #666;
+}
+.adm-tabs-tab-active {
+  font-weight: bold;
+}
+.adm-tabs .adm-tabs-header {
+  border: 0;
+}
+.card,
+.model,
+article,
+.event {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px #00000007;
+}
+.card {
+  position: relative;
+  margin-bottom: 8px;
+  --height: clamp(
+    98px,
+    calc(
+      (
+          100svh - 275px - env(safe-area-inset-bottom) -
+            env(safe-area-inset-top)
+        ) /
+        5
+    ),
+    119px
+  );
+}
+.card a {
+  height: var(--height);
+  gap: 18px;
+  padding: 6px 14px 6px 22px;
+}
+.cover {
+  height: 58px;
+  width: 42px;
+  object-fit: contain;
+  flex: none;
+}
+.info {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.32;
+}
+.info > *:not(.bar) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 80px);
+}
+.info b {
+  font-size: 15px;
+}
+.info strong {
+  font-size: 16px;
+}
+.info small {
+  font-size: 12px;
+  color: #444;
+}
+.card .adm-button {
+  position: absolute;
+  right: 13px;
+  top: 15px;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.card .adm-button:after {
+  position: absolute;
+  content: "";
+  inset: -7px;
+}
+.bar {
+  margin-top: 3px;
+  gap: 10px;
+  font-size: 11px;
+  color: #444;
+}
+.bar .adm-progress-bar {
+  flex: 1;
+  --track-width: 7px;
+}
+footer {
+  background: #fff;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 5px 0 calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid #eee;
+  --adm-color-primary: #bb7500;
+  z-index: 4;
+}
+footer .adm-tab-bar-item {
+  color: #464646;
+}
+footer .adm-tab-bar-item-active {
+  color: #ba7200;
+}
+footer .adm-tab-bar-item-title {
+  font-size: 13px;
+}
+.sheet,
+.record {
+  max-height: 94dvh;
+  overflow: auto;
+  background: var(--bg);
+  padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+}
+.sheet {
+  background: white;
+  border-radius: 22px 22px 0 0;
+}
+.sheet:before {
+  content: "";
+  display: block;
+  background: #ddd;
+  border-radius: 3px;
+  margin: -5px auto 22px;
+  width: 48px;
+  height: 5px;
+}
+.close {
+  position: absolute;
+  right: 15px;
+  top: 19px;
+  width: 34px;
+  height: 34px;
+}
+.sheet h2 {
+  text-align: center;
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+center {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sheet .adm-stepper {
+  --height: 76px;
+  --input-width: 46%;
+  --input-font-size: 60px;
+  --button-font-size: 26px;
+  --button-width: 55px;
+  --input-background-color: white;
+  justify-content: center;
+  margin: 19px auto;
+}
+.sheet .adm-stepper input {
+  font-weight: bold;
+  background: white;
+}
+.sheet .adm-stepper .adm-stepper-minus,
+.sheet .adm-stepper .adm-stepper-plus {
+  color: #222;
+  border-radius: 10px;
+  height: 55px;
+}
+.shortcuts {
+  gap: 10px;
+  margin: 22px 0;
+}
+.shortcuts .adm-button {
+  flex: 1;
+  background: #f5f5f5;
+  border: none;
+  font-weight: 600;
+}
+.status {
+  font-size: 14px;
+  gap: 8px;
+  margin: 22px 0;
+  color: #555;
+}
+.status button,
+.edit,
+.entry span,
+.pick {
+  color: #a66100;
+  font-weight: 600;
+}
+.status button {
+  margin-left: auto;
+}
+article {
+  padding: 12px 15px;
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+.sheet article {
+  background: #fafafa;
+}
+label {
+  min-height: 55px;
+  border-bottom: 1px solid #eee;
+  gap: 10px;
+}
+label input,
+label select {
+  text-align: right;
+  max-width: 66%;
+  font-size: 16px;
+}
+article small {
+  display: block;
+  color: #777;
+  margin: 6px 0;
+}
+textarea {
+  resize: none;
+  background: var(--bg);
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+}
+.danger {
+  display: block;
+  color: #c33;
+  margin: 20px auto;
+  padding: 10px;
+}
+.edit {
+  float: right;
+}
+.models {
+  margin-top: 16px;
+}
+.model,
+.event {
+  text-align: left;
+  width: 100%;
+  gap: 18px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.model div,
+.entry {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.model b,
+.event b {
+  font-size: 17px;
+}
+.model p,
+.entry p {
+  color: #555;
+  margin: 5px 0;
+}
+mark {
+  font-size: 13px;
+  background: #ffe49b;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.filters {
+  gap: 12px;
+}
+.filters select {
+  width: 48%;
+  background: white;
+  border-radius: 10px;
+  padding: 12px;
+}
+.event time {
+  align-self: flex-start;
+  color: #555;
+}
+.entry strong {
+  font-size: 16px;
+}
+.record .entry strong {
+  display: block;
+  font-size: 30px;
+  margin: 18px 0 0;
+}
+.adm-dialog {
+  --adm-color-primary: #9a5600;
+}
+@media (max-width: 370px), (max-height: 720px) {
+  .card a {
+    padding-left: 10px;
+    gap: 8px;
+  }
+  .cover {
+    width: 32px;
+    height: 46px;
+  }
+  .info {
+    font-size: 11px;
+  }
+  .card {
+    --height: 92px;
+  }
+  .adm-tabs .adm-tabs-tab-list {
+    gap: 6px;
+  }
+  header {
+    margin: 0 0 8px;
+  }
+}

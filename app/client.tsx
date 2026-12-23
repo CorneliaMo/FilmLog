@@ -1,0 +1,673 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Button,
+  Dialog,
+  Empty,
+  NavBar,
+  Popup,
+  ProgressBar,
+  SearchBar,
+  Stepper,
+  TabBar,
+  Tabs,
+  Toast,
+} from "antd-mobile";
+import {
+  Film,
+  Grid2X2,
+  History,
+  MapPin,
+  MapPinOff,
+  ChevronRight,
+  Plus,
+  X,
+} from "lucide-react";
+import dayjs from "dayjs";
+import type { LogEntry, Roll, Model } from "../lib/schema";
+import { save } from "./actions";
+import Timeline from "./timeline";
+type Props = {
+  rolls: Roll[];
+  models: Model[];
+  route: string;
+  current?: Roll;
+  logs: LogEntry[];
+};
+type Position =
+  | { lat: number; lng: number; accuracy: number; timestamp: number }
+  | { error: string };
+function locate(): Promise<Position> {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve({ error: "定位不可用" });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: c, timestamp }) =>
+        resolve({
+          lat: c.latitude,
+          lng: c.longitude,
+          accuracy: c.accuracy,
+          timestamp: Math.round(timestamp),
+        }),
+      (e) =>
+        resolve({
+          error:
+            ["定位失败", "未授权", "定位不可用", "定位超时"][e.code] ||
+            "定位失败",
+        }),
+      { enableHighAccuracy: true, maximumAge: 30000, timeout: 5000 },
+    );
+  });
+}
+function useWrite() {
+  const [pos, set] = useState<Position>(),
+    [busy, lock] = useState(false);
+  const pending = useRef(false);
+  function retry() {
+    set(undefined);
+    locate().then(set);
+  }
+  useEffect(retry, []);
+  const status = (
+    <div className="status">
+      {pos && "error" in pos ? (
+        <>
+          <MapPinOff size={18} />
+          {pos.error}，仍可保存
+          <button onClick={retry} type="button">
+            重试
+          </button>
+        </>
+      ) : (
+        <>
+          <MapPin size={18} />
+          {pos ? "已获取位置" : "正在定位，仍可保存"}
+        </>
+      )}
+    </div>
+  );
+  async function commit(
+    kind: string,
+    data: object,
+    done: (id: number) => void,
+  ) {
+    if (pending.current) return;
+    pending.current = true;
+    lock(true);
+    try {
+      const location =
+        pos && "lat" in pos && Date.now() - pos.timestamp > 30000
+          ? await locate()
+          : (pos ?? { error: "定位尚未完成" });
+      const result = await save({
+        kind,
+        data,
+        location,
+        today: dayjs().format("YYYY-MM-DD"),
+      });
+      if (result.id) {
+        done(result.id);
+        Toast.show("已保存");
+      } else Toast.show(result.error || "保存失败");
+    } catch {
+      Toast.show("网络异常，请刷新核对");
+    } finally {
+      pending.current = false;
+      lock(false);
+    }
+  }
+  return { status, busy, commit };
+}
+function Cover({ src }: { src?: string | null }) {
+  return src ? (
+    <img className="cover" alt="" src={src} />
+  ) : (
+    <svg className="cover" viewBox="0 0 40 60" aria-hidden>
+      <rect x="12" y="2" width="16" height="10" rx="3" fill="#353430" />
+      <rect x="4" y="8" width="32" height="48" rx="4" fill="#282721" />
+      <path fill="#ffca36" d="M5 13h30v37H5z" />
+      <path fill="#34332e" d="M5 21h30v20H5z" />
+      <g fill="white">
+        {[10, 16, 22, 28].map((x) => (
+          <g key={x}>
+            <rect x={x} y="23" width="3" height="2" />
+            <rect x={x} y="37" width="3" height="2" />
+          </g>
+        ))}
+      </g>
+      <path stroke="#ffca36" strokeWidth="3" d="M13 31h14" />
+    </svg>
+  );
+}
+function Back({ title, to = "/" }: { title: string; to?: string }) {
+  const router = useRouter();
+  return <NavBar onBack={() => router.push(to)}>{title}</NavBar>;
+}
+function Sheet({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Popup
+      visible
+      onMaskClick={close}
+      bodyStyle={{ borderRadius: "22px 22px 0 0" }}
+    >
+      <section className="sheet">
+        <button aria-label="关闭" className="close" onClick={close}>
+          <X />
+        </button>
+        <h2>{title}</h2>
+        {children}
+      </section>
+    </Popup>
+  );
+}
+function Frames({ r, m, close }: { r: Roll; m: Model; close: () => void }) {
+  const [n, set] = useState<number | null>(r.left);
+  const { status, busy, commit } = useWrite();
+  return (
+    <Sheet title="更新剩余张数" close={close}>
+      <center>
+        {r.code} · {m.name}
+      </center>
+      <Stepper
+        min={0}
+        max={r.total}
+        digits={0}
+        allowEmpty
+        value={n}
+        onChange={set}
+      />
+      <center>
+        {r.left} → {n ?? "—"} 张{" "}
+        {n !== null &&
+          n !== r.left &&
+          " · 本次" +
+            (n > r.left ? "增加" : "减少") +
+            " " +
+            Math.abs(n - r.left) +
+            " 张"}
+      </center>
+      <div className="shortcuts">
+        {[1, 3, 5, 0].map((i) => (
+          <Button
+            key={i}
+            onClick={() => set(i ? Math.max(0, (n ?? r.left) - i) : 0)}
+          >
+            {i ? "−" + i : "拍完"}
+          </Button>
+        ))}
+      </div>
+      {status}
+      <Button
+        block
+        color="primary"
+        loading={busy}
+        disabled={n === null || n === r.left}
+        onClick={() =>
+          commit("frames", { id: r.id, updated: r.updated, left: n }, close)
+        }
+      >
+        保存修改
+      </Button>
+    </Sheet>
+  );
+}
+async function thumbnail(file: File) {
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try {
+    await img.decode();
+    const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/webp", 0.86);
+    if (!url.startsWith("data:image/webp") || url.length > 500000)
+      throw Error();
+    return url;
+  } finally {
+    URL.revokeObjectURL(img.src);
+  }
+}
+function ModelForm({ m, close }: { m?: Model; close: () => void }) {
+  const [cover, set] = useState(m?.cover ?? null),
+    [loading, load] = useState(false);
+  const { status, busy, commit } = useWrite();
+  return (
+    <Sheet title={m ? "编辑型号" : "新增型号"} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          commit(
+            "model",
+            {
+              id: m?.id,
+              updated: m?.updated,
+              name: f.get("name"),
+              iso: Number(f.get("iso")),
+              notes: f.get("notes"),
+              cover,
+            },
+            close,
+          );
+        }}
+      >
+        <article>
+          <label>
+            产品名
+            <input
+              name="name"
+              required
+              defaultValue={m?.name}
+              placeholder="如 Kodak Gold 200"
+            />
+          </label>
+          <label>
+            ISO
+            <input
+              name="iso"
+              required
+              type="number"
+              inputMode="numeric"
+              min={1}
+              defaultValue={m?.iso}
+            />
+          </label>
+          <label>
+            胶卷封面
+            <Cover src={cover} />
+            <span className="pick">
+              {loading ? "处理中" : "选择图片"}
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                disabled={loading}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  load(true);
+                  try {
+                    set(await thumbnail(file));
+                  } catch {
+                    Toast.show("请改用其他图片");
+                  } finally {
+                    load(false);
+                  }
+                }}
+              />
+            </span>
+          </label>
+          {cover && (
+            <button type="button" onClick={() => set(null)}>
+              移除封面
+            </button>
+          )}
+          <textarea
+            name="notes"
+            placeholder="型号备注"
+            defaultValue={m?.notes}
+          />
+        </article>
+        {status}
+        <Button
+          type="submit"
+          block
+          loading={busy}
+          disabled={loading}
+          color="primary"
+        >
+          保存型号
+        </Button>
+        {m && (
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (await Dialog.confirm({ content: "确认删除此型号？" }))
+                commit("deleteModel", { id: m.id, updated: m.updated }, close);
+            }}
+          >
+            删除型号
+          </button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+function RollForm({
+  r,
+  models,
+  add,
+}: {
+  r?: Roll;
+  models: Model[];
+  add: () => void;
+}) {
+  const router = useRouter();
+  const { status, busy, commit } = useWrite();
+  const [total, setTotal] = useState(String(r?.total ?? 36)),
+    [left, setLeft] = useState(String(r?.left ?? 36));
+  return (
+    <>
+      <Back
+        title={r ? "编辑胶卷" : "新增胶卷"}
+        to={r ? "/rolls/" + r.id : "/"}
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          commit(
+            "roll",
+            {
+              id: r?.id,
+              updated: r?.updated,
+              code: f.get("code"),
+              modelId: Number(f.get("modelId")),
+              price: f.get("price")
+                ? Math.round(Number(f.get("price")) * 100)
+                : null,
+              opened: f.get("opened") || null,
+              notes: f.get("notes"),
+              total: Number(total),
+              left: Number(left),
+            },
+            (id) => router.replace(r ? "/rolls/" + id : "/"),
+          );
+        }}
+      >
+        <article>
+          <label>
+            胶卷编号
+            <input
+              name="code"
+              required
+              defaultValue={r?.code}
+              placeholder="输入编号"
+              onBlur={(e) => (e.target.value = e.target.value.toUpperCase())}
+            />
+          </label>
+          <small>自动转为大写，编号不可重复</small>
+          <label>
+            胶卷型号
+            <select name="modelId" required defaultValue={r?.modelId ?? ""}>
+              <option value="" disabled>
+                请选择
+              </option>
+              {models.map((m) => (
+                <option value={m.id} key={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!models.length && (
+            <Button type="button" onClick={add}>
+              ＋ 新增型号
+            </Button>
+          )}
+          <label>
+            购入价格
+            <input
+              name="price"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step=".01"
+              placeholder="¥ 可选"
+              defaultValue={r?.price != null ? (r.price / 100).toFixed(2) : ""}
+            />
+          </label>
+          <label>
+            开封日期
+            <input type="date" name="opened" defaultValue={r?.opened ?? ""} />
+          </label>
+          <label>
+            总张数
+            <input
+              required
+              inputMode="numeric"
+              type="number"
+              min={1}
+              value={total}
+              onChange={(e) => {
+                if (left === total) setLeft(e.target.value);
+                setTotal(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            剩余张数
+            <input
+              required
+              inputMode="numeric"
+              type="number"
+              min={0}
+              max={total}
+              value={left}
+              onChange={(e) => setLeft(e.target.value)}
+            />
+          </label>
+          <p>备注</p>
+          <textarea name="notes" defaultValue={r?.notes} />
+          {status}
+        </article>
+        <Button block type="submit" color="primary" loading={busy}>
+          保存胶卷
+        </Button>
+        {r && (
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (
+                await Dialog.confirm({
+                  content: "删除胶卷并保留历史？编号将不可复用。",
+                })
+              )
+                commit("deleteRoll", { id: r.id, updated: r.updated }, () =>
+                  router.replace("/"),
+                );
+            }}
+          >
+            删除胶卷
+          </button>
+        )}
+      </form>
+    </>
+  );
+}
+export default function Client({
+  route,
+  current: r,
+  models,
+  rolls,
+  logs,
+}: Props) {
+  const router = useRouter();
+  const [filter, tab] = useState("最近使用"),
+    [query, search] = useState(""),
+    [editing, edit] = useState<Model | null>(),
+    [frames, open] = useState<Roll>();
+  const model = (a: Roll) => models.find((m) => m.id === a.modelId)!;
+  const match = (s: string) => s.toUpperCase().includes(query.toUpperCase());
+  const list = rolls.filter(
+    (a) =>
+      match(a.code + " " + model(a).name) &&
+      (filter === "已拍完"
+        ? a.left === 0
+        : filter === "未开封"
+          ? !a.opened
+          : a.left > 0),
+  );
+  const lib = route === "models",
+    hist = route === "history",
+    detail = route.startsWith("rolls/");
+  const card = (a: Roll) => (
+    <div key={a.id} className="card">
+      <Link href={"/rolls/" + a.id}>
+        <Cover src={model(a).cover} />
+        <div className="info">
+          <b>{a.code}</b>
+          <span>{model(a).name}</span>
+          <strong>剩余 {a.left} 张</strong>
+          <small>
+            已用 {a.total - a.left} / {a.total}
+          </small>
+          <div className="bar">
+            <ProgressBar
+              percent={(a.left / a.total) * 100}
+              style={{ "--fill-color": a.left <= 5 ? "#ec8521" : "#ffbf1e" }}
+            />
+            {Math.round((a.left / a.total) * 100)}%
+          </div>
+        </div>
+      </Link>
+      <Button color="primary" onClick={() => open(a)}>
+        更新张数
+      </Button>
+    </div>
+  );
+  return (
+    <main>
+      {detail ? (
+        r && !route.endsWith("edit") ? (
+          <>
+            <Back title="胶卷详情" />
+            {card(r)}
+            <article>
+              <Link className="edit" href={route + "/edit"}>
+                编辑胶卷 ›
+              </Link>
+              <p>
+                ISO {model(r).iso} ·{" "}
+                {r.price == null
+                  ? "未记录价格"
+                  : "¥" + (r.price / 100).toFixed(2)}
+              </p>
+              <p>
+                {r.opened
+                  ? "开封于 " +
+                    r.opened +
+                    " · " +
+                    dayjs().startOf("day").diff(dayjs(r.opened), "day") +
+                    " 天"
+                  : "未开封"}
+              </p>
+              {r.notes}
+            </article>
+            <h3>操作历史</h3>
+            <Timeline logs={logs} roll={r.id} />
+          </>
+        ) : (
+          <RollForm r={r} models={models} add={() => edit(null)} />
+        )
+      ) : (
+        <>
+          <header>
+            <h1>
+              <Film />
+              {lib ? "胶卷型号" : hist ? "操作历史" : "FilmLog"}
+            </h1>
+            {!hist && (
+              <Button
+                color="primary"
+                onClick={() => (lib ? edit(null) : router.push("/rolls/new"))}
+              >
+                <Plus size={18} />
+                {lib ? "新增型号" : "添加胶卷"}
+              </Button>
+            )}
+          </header>
+          {hist ? (
+            <Timeline logs={logs} rolls={rolls} />
+          ) : (
+            <>
+              <SearchBar
+                placeholder={lib ? "搜索型号" : "搜索编号或型号"}
+                value={query}
+                onChange={search}
+              />
+              {lib ? (
+                <section className="models">
+                  {models
+                    .filter((m) => match(m.name))
+                    .map((m) => (
+                      <button
+                        className="model"
+                        key={m.id}
+                        onClick={() => edit(m)}
+                      >
+                        <Cover src={m.cover} />
+                        <div>
+                          <b>{m.name}</b>
+                          <p>ISO {m.iso}</p>
+                          <mark>
+                            持有{" "}
+                            {rolls.filter((a) => a.modelId === m.id).length} 卷
+                          </mark>
+                        </div>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                  {!models.some((m) => match(m.name)) && (
+                    <Empty description="暂无型号" />
+                  )}
+                </section>
+              ) : (
+                <>
+                  <Tabs activeKey={filter} onChange={tab}>
+                    {["最近使用", "未开封", "已拍完"].map((k) => (
+                      <Tabs.Tab title={k} key={k} />
+                    ))}
+                  </Tabs>
+                  {list.map(card)}
+                  {!list.length && (
+                    <Empty
+                      description={query ? "没有匹配的胶卷" : "暂无胶卷"}
+                    />
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <footer>
+            <TabBar
+              activeKey={"/" + route}
+              onChange={(key) => router.push(key)}
+            >
+              {[
+                ["/", "胶卷", Film],
+                ["/models", "型号", Grid2X2],
+                ["/history", "历史", History],
+              ].map(([key, title, Icon]) => (
+                <TabBar.Item
+                  key={String(key)}
+                  title={String(title)}
+                  icon={<Icon />}
+                />
+              ))}
+            </TabBar>
+          </footer>
+        </>
+      )}
+      {editing !== undefined && (
+        <ModelForm m={editing ?? undefined} close={() => edit(undefined)} />
+      )}
+      {frames && (
+        <Frames r={frames} m={model(frames)} close={() => open(undefined)} />
+      )}
+    </main>
+  );
+}
