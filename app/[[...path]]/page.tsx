@@ -1,5 +1,5 @@
 import Client from "../client";
-import { inventory, history } from "../../lib/store";
+import { inventory, history, footprint } from "../../lib/store";
 import { notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -18,6 +18,13 @@ export default async function Page({
       ? history(current?.id)
       : [];
   return (
-    <Client key={route} {...data} route={route} current={current} logs={logs} />
+    <Client
+      points={current && path.length === 2 ? footprint(current.id) : []}
+      key={route}
+      {...data}
+      route={route}
+      current={current}
+      logs={logs}
+    />
   );
 }

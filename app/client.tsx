@@ -41,7 +41,10 @@ unstableSetRender((node, container) => {
     root.unmount();
   };
 });
+import type { Point } from "./map";
+const MapView = dynamic(() => import("./map"), { ssr: false });
 type Props = {
+  points: Point[];
   rolls: Roll[];
   models: Model[];
   route: string;
@@ -501,6 +504,7 @@ function RollForm({
   );
 }
 export default function Client({
+  points,
   route,
   current: r,
   models,
@@ -508,6 +512,7 @@ export default function Client({
   logs,
 }: Props) {
   const router = useRouter();
+  const [showMap, toggleMap] = useState(false);
   const [filter, tab] = useState("最近使用"),
     [query, search] = useState(""),
     [editing, edit] = useState<Model | null>(),
@@ -579,6 +584,15 @@ export default function Client({
               </p>
               {r.notes}
             </article>
+            {points.length > 0 && (
+              <article>
+                <button onClick={() => toggleMap(!showMap)}>
+                  <MapPin size={18} /> 胶卷足迹 · {points.length} 次记录{" "}
+                  {showMap ? "收起" : "展开"}
+                </button>
+                {showMap && <MapView {...points[0]} points={points} />}
+              </article>
+            )}
             <h3>操作历史</h3>
             <Timeline key={logs[0]?.id} logs={logs} roll={r.id} />
           </>

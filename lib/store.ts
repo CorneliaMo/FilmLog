@@ -228,3 +228,30 @@ export function write(db: DB, raw: unknown) {
     { behavior: "immediate" },
   );
 }
+
+// Return just the located frame changes, independent of timeline pagination.
+export function footprint(rollId: number) {
+  return database()
+    .select()
+    .from(logs)
+    .where(eq(logs.rollId, rollId))
+    .orderBy(desc(logs.id))
+    .all()
+    .flatMap((row) => {
+      if (!row.before || !row.after) return [];
+      const pos = JSON.parse(row.location);
+      const from = JSON.parse(row.before).left,
+        to = JSON.parse(row.after).left;
+      if (pos.error || from === to) return [];
+      return [
+        {
+          lat: Number(pos.lat),
+          lng: Number(pos.lng),
+          accuracy: Number(pos.accuracy),
+          time: row.time,
+          from: Number(from),
+          to: Number(to),
+        },
+      ];
+    });
+}
