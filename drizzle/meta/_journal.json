@@ -15,6 +15,13 @@
       "when": 1798015766248,
       "tag": "0001_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798027849179,
+      "tag": "0002_offline",
+      "breakpoints": true
     }
   ]
 }

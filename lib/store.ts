@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq, and, isNull, desc, lt } from "drizzle-orm";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { z } from "zod";
+
 import { models, rolls, logs } from "./schema.ts";
 export function connect(path: string) {
   mkdirSync(dirname(path), { recursive: true });
@@ -59,60 +59,26 @@ export function history(rollId?: number, kind?: string, cursor?: number) {
     .limit(30)
     .all();
 }
-const id = z.int().positive(),
-  count = z.int().nonnegative();
-const version = { id, updated: count };
-const location = z.union([
-  z.object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-    accuracy: z.number().nonnegative(),
-    timestamp: count,
-  }),
-  z.object({ error: z.string().max(64) }),
-]);
-const edit = z
-  .object(version)
-  .partial()
-  .refine((v) => !!v.id === !!v.updated);
-const model = z.object({
-  name: z.string().trim().min(1),
-  iso: id,
-  notes: z.string(),
-  cover: z
-    .string()
-    .max(500000)
-    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/)
-    .nullable(),
-});
-const roll = z.object({
-  code: z.string().min(1).toUpperCase(),
-  modelId: id,
-  notes: z.string(),
-  total: id,
-  left: count,
-  price: count.nullable(),
-  opened: z.iso.date().nullable(),
-});
-export class Conflict extends Error {}
-function check(ok: unknown, msg: string): asserts ok {
-  if (!ok) throw new Conflict(msg);
-}
-export function write(db: DB, raw: unknown) {
-  const req = z
-    .object({
-      kind: z.enum(["model", "roll", "frames", "deleteModel", "deleteRoll"]),
-      data: z.record(z.string(), z.unknown()),
-      location,
-      today: z.iso.date(),
-    })
-    .parse(raw);
+import {
+  request,
+  edit,
+  check,
+  model,
+  roll,
+  Conflict,
+  resolveOperation,
+  operation,
+  type Operation,
+} from "./operation.ts";
+export { Conflict };
+export function write(db: DB, raw: unknown, op?: Operation) {
+  const req = request.parse(raw);
   const { kind, data, today } = req;
   const key = edit.parse(data);
-  if (kind !== "model" && kind !== "roll") z.object(version).parse(data);
+  if (kind !== "model" && kind !== "roll") check(key.id, "缺少记录编号");
   return db.transaction(
     (tx) => {
-      const time = Date.now();
+      const time = op?.time ?? Date.now();
       function audit(
         kind: string,
         modelId: number,
@@ -124,6 +90,8 @@ export function write(db: DB, raw: unknown) {
           .values({
             kind,
             time,
+            operationId: op?.uuid ?? null,
+            syncedAt: Date.now(),
             modelId,
             rollId,
             before: before ? JSON.stringify(before) : null,
@@ -160,7 +128,7 @@ export function write(db: DB, raw: unknown) {
               .get()
           : tx
               .insert(models)
-              .values({ ...values, created: time, updated })
+              .values({ ...values, id: op?.target, created: time, updated })
               .returning()
               .get();
         audit(
@@ -214,7 +182,13 @@ export function write(db: DB, raw: unknown) {
             .get()
         : tx
             .insert(rolls)
-            .values({ ...values, created: time, updated, usedAt })
+            .values({
+              ...values,
+              id: op?.target,
+              created: time,
+              updated,
+              usedAt,
+            })
             .returning()
             .get();
       audit(
@@ -323,6 +297,30 @@ export function installCatalog(db: DB) {
             location: { error: "系统内置型号导入" },
           });
       }
+    })
+    .immediate();
+}
+
+export function loadInventory(db: DB) {
+  return {
+    models: db.select().from(models).all(),
+    rolls: db.select().from(rolls).all(),
+  };
+}
+export function synchronize(db: DB, input: unknown) {
+  const op = operation.parse(input);
+  return db.$client
+    .transaction(() => {
+      const receipt = db
+        .select()
+        .from(logs)
+        .where(eq(logs.operationId, op.uuid))
+        .get();
+      if (receipt) return receipt.id;
+      const data = resolveOperation(loadInventory(db), op);
+      write(db, { ...op, data }, op);
+      return db.select().from(logs).where(eq(logs.operationId, op.uuid)).get()!
+        .id;
     })
     .immediate();
 }

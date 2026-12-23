@@ -98,3 +98,31 @@ test("升级补齐别名封面，保留关联、备注和自定义封面", () =>
   assert.equal(all.find((m) => m.id === id)?.cover, cover);
   assert.equal(all.find((m) => m.id === id)?.notes, "测试卷");
 });
+
+import { synchronize } from "../lib/store.ts";
+test("离线重放去重、按字段合并、同字段冲突保留服务端值", () => {
+  const { db, first, send } = setup();
+  const op = {
+    kind: "frames",
+    base: first,
+    target: first.id,
+    data: { left: 25 },
+    location: { error: "测试" },
+    uuid: crypto.randomUUID(),
+    today: "2026-12-01",
+    time: 1800000000000,
+  };
+  send("roll", { ...first, notes: "来自另一台设备" });
+  const receipt = synchronize(db, op);
+  assert.equal(synchronize(db, op), receipt);
+  assert.equal(db.select().from(rolls).get()?.notes, "来自另一台设备");
+  assert.throws(
+    () =>
+      synchronize(db, { ...op, uuid: crypto.randomUUID(), data: { left: 24 } }),
+    /同一字段/,
+  );
+  const history = db.select().from(logs).all();
+  assert.equal(history.length, 4);
+  assert.equal(history.at(-1)?.time, op.time);
+  assert.equal(db.select().from(rolls).get()?.left, 25);
+});

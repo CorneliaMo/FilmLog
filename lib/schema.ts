@@ -27,6 +27,8 @@ export const rolls = sqliteTable("rolls", {
 export const logs = sqliteTable("logs", {
   id: int().primaryKey(),
   time: int().notNull(),
+  operationId: text().unique(),
+  syncedAt: int(),
   rollId: int().references(() => rolls.id),
   modelId: int()
     .notNull()
