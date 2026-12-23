@@ -14,6 +14,7 @@ import {
   TabBar,
   Tabs,
   Toast,
+  unstableSetRender,
 } from "antd-mobile";
 import {
   Film,
@@ -28,7 +29,18 @@ import {
 import dayjs from "dayjs";
 import type { LogEntry, Roll, Model } from "../lib/schema";
 import { save } from "./actions";
-import Timeline from "./timeline";
+import dynamic from "next/dynamic";
+const Timeline = dynamic(() => import("./timeline"), { ssr: false });
+import { createRoot } from "react-dom/client";
+// Ant Design Mobile v5 imperative dialogs need the React 19 root API.
+unstableSetRender((node, container) => {
+  const root = createRoot(container);
+  root.render(node);
+  return async () => {
+    await Promise.resolve();
+    root.unmount();
+  };
+});
 type Props = {
   rolls: Roll[];
   models: Model[];
@@ -547,7 +559,7 @@ export default function Client({
             <Back title="胶卷详情" />
             {card(r)}
             <article>
-              <Link className="edit" href={route + "/edit"}>
+              <Link className="edit" href={"/" + route + "/edit"}>
                 编辑胶卷 ›
               </Link>
               <p>
@@ -556,7 +568,7 @@ export default function Client({
                   ? "未记录价格"
                   : "¥" + (r.price / 100).toFixed(2)}
               </p>
-              <p>
+              <p suppressHydrationWarning>
                 {r.opened
                   ? "开封于 " +
                     r.opened +
@@ -568,7 +580,7 @@ export default function Client({
               {r.notes}
             </article>
             <h3>操作历史</h3>
-            <Timeline logs={logs} roll={r.id} />
+            <Timeline key={logs[0]?.id} logs={logs} roll={r.id} />
           </>
         ) : (
           <RollForm r={r} models={models} add={() => edit(null)} />

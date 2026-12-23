@@ -52,6 +52,7 @@ label,
 .filters,
 .shortcuts,
 .card a {
+  color: #171715;
   display: flex;
   align-items: center;
 }
@@ -94,7 +95,7 @@ body .adm-button-block {
   height: 50px;
   font-size: 18px;
 }
-.adm-search-bar {
+main .adm-search-bar {
   --background: white;
   --border-radius: 12px;
   --height: 40px;
@@ -102,7 +103,7 @@ body .adm-button-block {
 .adm-search-bar input {
   font-size: 16px;
 }
-.adm-tabs {
+main .adm-tabs {
   --active-title-color: #151515;
   --active-line-color: #ffb909;
   --title-font-size: 16px;
@@ -138,7 +139,7 @@ article,
     98px,
     calc(
       (
-          100svh - 275px - env(safe-area-inset-bottom) -
+          100svh - 270px - env(safe-area-inset-bottom) -
             env(safe-area-inset-top)
         ) /
         5
@@ -147,6 +148,7 @@ article,
   );
 }
 .card a {
+  color: #171715;
   height: var(--height);
   gap: 18px;
   padding: 6px 14px 6px 22px;
@@ -423,4 +425,18 @@ mark {
   header {
     margin: 0 0 8px;
   }
+}
+main .adm-tabs .adm-tabs-tab-active {
+  color: #171715;
+}
+body .adm-dialog-button {
+  color: #995900;
+}
+.sheet .adm-stepper {
+  --button-font-size: 30px;
+  --button-text-color: #111;
+}
+.sheet .adm-stepper svg {
+  width: 21px;
+  height: 21px;
 }
