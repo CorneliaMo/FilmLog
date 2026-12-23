@@ -5,7 +5,7 @@ import {
   Conflict,
 } from "../../../lib/store";
 import { logs } from "../../../lib/schema";
-import { desc } from "drizzle-orm";
+import { desc, gt } from "drizzle-orm";
 import { ZodError } from "zod";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -17,10 +17,19 @@ export function GET(req: Request) {
       0;
     if (req.headers.get("x-filmlog-revision") === String(revision))
       return new Response(null, { status: 204, headers });
+    const cursor = Number(req.headers.get("x-filmlog-history") ?? -1);
+    const incremental =
+      Number.isSafeInteger(cursor) && cursor > 0 && cursor <= revision;
     return Response.json(
       {
+        incremental,
         ...loadInventory(db),
-        logs: tx.select().from(logs).orderBy(desc(logs.id)).all(),
+        logs: tx
+          .select()
+          .from(logs)
+          .where(incremental ? gt(logs.id, cursor) : undefined)
+          .orderBy(desc(logs.id))
+          .all(),
         revision,
       },
       { headers },

@@ -93,7 +93,7 @@ function apply(s: State, op: Operation) {
           : "修改胶卷";
   }
   s.logs.unshift({
-    id: -id - s.pending.length,
+    id: -randomId(),
     time,
     kind: title,
     modelId,
@@ -163,9 +163,15 @@ async function fetchSync(init: RequestInit) {
     clearTimeout(timer);
   }
 }
-async function pull(revision?: number): Promise<Mirror | undefined> {
+async function pull(
+  revision?: number,
+  cursor = 0,
+): Promise<(Mirror & { incremental?: boolean }) | undefined> {
   const res = await fetchSync({
-    headers: { "x-filmlog-revision": String(revision ?? -1) },
+    headers: {
+      "x-filmlog-history": String(cursor),
+      "x-filmlog-revision": String(revision ?? -1),
+    },
   });
   if (res.status === 204) return;
   if (!res.ok) throw Error();
@@ -188,7 +194,12 @@ async function drain() {
     }
     const op = local?.pending[0];
     if (!op) {
-      const snapshot = await pull(local?.revision);
+      const snapshot = await pull(
+        local?.revision,
+        local?.logs.find((l) => l.id > 0)?.id,
+      );
+      if (snapshot?.incremental && local)
+        snapshot.logs.push(...local.logs.filter((l) => l.id > 0));
       const done = await db.transaction("rw", state, async () => {
         const current = await read();
         if (current?.pending.length || current?.revision !== local?.revision)

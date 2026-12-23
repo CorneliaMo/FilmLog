@@ -69,7 +69,7 @@ function Entry({ item, detail = false }: { item: LogEntry; detail?: boolean }) {
       ) : detail ? (
         <>
           <h3>操作位置</h3>
-          <MapView {...pos} />
+          {navigator.onLine ? <MapView {...pos} /> : <p>离线时仅显示坐标</p>}
           <p>
             {pos.lat.toFixed(5)}, {pos.lng.toFixed(5)} · ±
             {Math.round(pos.accuracy)} m
@@ -138,7 +138,7 @@ export default function Timeline({
         </div>
       )}
       {rows.map((item, i) => (
-        <section key={item.id}>
+        <section key={item.operationId ?? item.id}>
           {(!i || !dayjs(item.time).isSame(rows[i - 1].time, "day")) && (
             <h3>{dayjs(item.time).format("YYYY 年 M 月 D 日")}</h3>
           )}

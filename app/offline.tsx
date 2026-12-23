@@ -11,50 +11,37 @@ function conflict(s: State) {
   const canMerge =
     b.remote && !b.remote.deleted && op.base && !b.message.includes("仍有胶卷");
   const duplicate = b.message.includes("胶卷编号");
-  const describe = (record?: object) =>
-    record
-      ? Object.entries(record)
-          .filter(([k]) =>
-            [
-              "code",
-              "name",
-              "left",
-              "total",
-              "notes",
-              "opened",
-              "iso",
-              "price",
-              "modelId",
-              "cover",
-            ].includes(k),
-          )
-          .map(([k, v]) =>
-            k === "cover" ? (
-              v ? (
-                <img key={k} className="cover" src={String(v)} alt="封面" />
-              ) : null
-            ) : (
-              <div key={k}>
-                {
-                  (
-                    {
-                      code: "编号",
-                      name: "型号",
-                      left: "剩余",
-                      total: "总张数",
-                      notes: "备注",
-                      opened: "开封日期",
-                      iso: "ISO",
-                      price: "价格（分）",
-                      modelId: "型号 ID",
-                    } as Record<string, string>
-                  )[k]
-                }{" "}
-                · {String(v ?? "—")}
-              </div>
-            ),
-          )
-      : "无";
+  const fields: Record<string, string> = {
+    left: "剩余张数",
+    total: "总张数",
+    code: "编号",
+    modelId: "型号",
+    name: "名称",
+    iso: "ISO",
+    price: "价格",
+    opened: "开封日期",
+    notes: "备注",
+    cover: "封面",
+  };
+  const mine: Record<string, unknown> = { ...op.base, ...op.data };
+  const theirs: Record<string, unknown> = { ...b.remote };
+  const deleting = op.kind.startsWith("delete");
+  const changed = Object.keys(fields).filter(
+    (k) =>
+      mine[k] !== theirs[k] &&
+      (deleting ||
+        !op.base ||
+        (op.data[k] !== undefined && op.data[k] !== op.base[k])),
+  );
+  function value(k: string, v: unknown) {
+    if (v == null || v === "") return "—";
+    if (k === "price") return "¥" + (Number(v) / 100).toFixed(2);
+    if (k === "modelId")
+      return s.models.find((m) => m.id === v)?.name || "其他型号";
+    if (k === "cover")
+      return <img className="cover" src={String(v)} alt="封面" />;
+    return String(v);
+  }
   async function choose(local: boolean) {
     const code =
       local && duplicate ? window.prompt("请输入新的胶卷编号") : undefined;
@@ -71,13 +58,24 @@ function conflict(s: State) {
     title: "同步冲突 · " + String(name),
     content: (
       <div style={{ overflowWrap: "anywhere" }}>
-        {b.message}
-        <h4>本机</h4>
-        {op.kind.startsWith("delete")
-          ? "删除记录"
-          : describe({ ...op.base, ...op.data })}
-        <h4>服务器</h4>
-        {b.remote?.deleted ? "已删除" : describe(b.remote)}
+        {b.message.split(" · ")[0]}
+        {deleting && <p>本机操作为删除</p>}
+        {b.remote?.deleted ? (
+          <p>服务器已删除这条记录。</p>
+        ) : (
+          <div className="compare">
+            <span></span>
+            <b>本机</b>
+            <b>服务器</b>
+            {changed.map((k) => (
+              <div key={k} style={{ display: "contents" }}>
+                <small>{fields[k]}</small>
+                <strong>{value(k, mine[k])}</strong>
+                <span>{value(k, theirs[k])}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     ),
     closeOnAction: true,
@@ -126,11 +124,10 @@ export default function Offline() {
     document.addEventListener("visibilitychange", refresh);
     const timer = setInterval(refresh, 30000);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.ready.then(() => cache(true));
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
-        .then(() => navigator.serviceWorker.ready)
-        .then(() => cache(true))
-        .catch(() => cache(false));
+        .catch(() => {});
     }
     refresh();
     return () => {
@@ -196,15 +193,20 @@ export default function Offline() {
         (ready ? "离线启动已就绪" : "离线资源尚未就绪") +
         " · " +
         s.pending.length +
-        " 项待同步，正在重试",
+        " 项待同步",
     });
   }
   return (
     <>
-      <button className={"sync " + (s.blocked ? "warn" : "")} onClick={inspect}>
-        {label}
-      </button>
       <Client
+        badge={
+          <button
+            className={"sync " + (s.blocked ? "warn" : "")}
+            onClick={inspect}
+          >
+            {label === "已同步" && !ready ? "仅在线" : label}
+          </button>
+        }
         key={path}
         route={path}
         rolls={rolls}

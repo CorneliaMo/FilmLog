@@ -457,10 +457,8 @@ body .adm-dialog-button {
   border-radius: 10px;
 }
 .sync {
-  position: fixed;
-  bottom: calc(59px + env(safe-area-inset-bottom));
-  right: 8px;
-  z-index: 6;
+  white-space: nowrap;
+  margin: 0 auto 0 10px;
   font-size: 11px;
   color: #685124;
   background: #fff1c5;
@@ -471,4 +469,30 @@ body .adm-dialog-button {
 .sync.warn {
   color: #a52716;
   background: #ffded7;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  gap: 12px 6px;
+  margin-top: 18px;
+  text-align: center;
+}
+.compare strong {
+  color: #965500;
+}
+@media (max-width: 380px) {
+  header h1 {
+    font-size: 21px;
+    gap: 4px;
+  }
+  header .adm-button-primary {
+    font-size: 13px;
+    padding: 7px;
+  }
+  header .sync {
+    margin-left: 4px;
+    padding: 4px;
+  }
 }

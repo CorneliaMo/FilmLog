@@ -3,7 +3,7 @@ import { catalogImports } from "./schema.ts";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { eq, and, isNull, desc, lt } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -26,38 +26,6 @@ export function database() {
     cached = db;
   }
   return cached;
-}
-export function inventory() {
-  const db = database();
-  return {
-    models: db
-      .select()
-      .from(models)
-      .where(isNull(models.deleted))
-      .orderBy(models.name)
-      .all(),
-    rolls: db
-      .select()
-      .from(rolls)
-      .where(isNull(rolls.deleted))
-      .orderBy(desc(rolls.usedAt), desc(rolls.id))
-      .all(),
-  };
-}
-export function history(rollId?: number, kind?: string, cursor?: number) {
-  return database()
-    .select()
-    .from(logs)
-    .where(
-      and(
-        rollId ? eq(logs.rollId, rollId) : undefined,
-        kind ? eq(logs.kind, kind) : undefined,
-        cursor ? lt(logs.id, cursor) : undefined,
-      ),
-    )
-    .orderBy(desc(logs.id))
-    .limit(30)
-    .all();
 }
 import {
   request,
@@ -208,33 +176,6 @@ export function write(db: DB, raw: unknown, op?: Operation) {
     },
     { behavior: "immediate" },
   );
-}
-
-// Return just the located frame changes, independent of timeline pagination.
-export function footprint(rollId: number) {
-  return database()
-    .select()
-    .from(logs)
-    .where(eq(logs.rollId, rollId))
-    .orderBy(desc(logs.id))
-    .all()
-    .flatMap((row) => {
-      if (!row.before || !row.after) return [];
-      const pos = JSON.parse(row.location);
-      const from = JSON.parse(row.before).left,
-        to = JSON.parse(row.after).left;
-      if (pos.error || from === to) return [];
-      return [
-        {
-          lat: Number(pos.lat),
-          lng: Number(pos.lng),
-          accuracy: Number(pos.accuracy),
-          time: row.time,
-          from: Number(from),
-          to: Number(to),
-        },
-      ];
-    });
 }
 
 const catalog = [

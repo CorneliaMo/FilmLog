@@ -49,6 +49,7 @@ unstableSetRender((node, container) => {
 import type { Point } from "./map";
 const MapView = dynamic(() => import("./map"), { ssr: false });
 type Props = {
+  badge: React.ReactNode;
   points: Point[];
   rolls: Roll[];
   models: Model[];
@@ -366,7 +367,7 @@ function ModelForm({ m, close }: { m?: Model; close: () => void }) {
   );
 }
 function RollForm({
-  r,
+  r: initial,
   models,
   add,
 }: {
@@ -376,6 +377,7 @@ function RollForm({
 }) {
   const router = useRouter();
   const { status, busy, commit } = useWrite();
+  const [r] = useState(initial);
   const [total, setTotal] = useState(String(r?.total ?? 36)),
     [left, setLeft] = useState(String(r?.left ?? 36));
   return (
@@ -509,6 +511,7 @@ function RollForm({
   );
 }
 export default function Client({
+  badge,
   points,
   route,
   current: r,
@@ -617,6 +620,7 @@ export default function Client({
               />
               {lib ? "胶卷型号" : hist ? "操作历史" : "FilmLog"}
             </h1>
+            {badge}
             {!hist && (
               <Button
                 color="primary"
