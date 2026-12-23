@@ -38,7 +38,9 @@ function Entry({ item, detail = false }: { item: LogEntry; detail?: boolean }) {
         {snap.code && snap.code + " · "}
         {snap.name}
       </p>
-      {item.kind === "更新剩余张数" ? (
+      {!detail && item.kind === "新增胶卷" ? (
+        <p>剩余 {snap.left} 张</p>
+      ) : item.kind === "更新剩余张数" ? (
         <>
           <strong>
             {a.left} → {b.left} 张
