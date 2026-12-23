@@ -39,3 +39,6 @@ export const logs = sqliteTable("logs", {
 export type Model = typeof models.$inferSelect;
 export type Roll = typeof rolls.$inferSelect;
 export type LogEntry = typeof logs.$inferSelect;
+export const catalogImports = sqliteTable("catalog_imports", {
+  key: text().primaryKey(),
+});

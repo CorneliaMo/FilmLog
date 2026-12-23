@@ -55,3 +55,46 @@ test("历史写入失败时不修改库存", () => {
   assert.throws(() => send("frames", { ...first, left: 1 }), /failed/);
   assert.equal(db.select().from(rolls).get()?.left, 36);
 });
+
+import { installCatalog } from "../lib/store.ts";
+import { models } from "../lib/schema.ts";
+test("新库写入四款内嵌封面，重复导入不恢复删除项", () => {
+  const db = connect(":memory:");
+  installCatalog(db);
+  const list = db.select().from(models).all();
+  assert.equal(list.length, 4);
+  for (const m of list)
+    assert.match(m.cover!, /^data:image\/webp;base64,UklGR/);
+  write(db, {
+    kind: "deleteModel",
+    data: list[0],
+    today: "2026-12-23",
+    location: { error: "未定位" },
+  });
+  installCatalog(db);
+  assert.equal(
+    db
+      .select()
+      .from(models)
+      .all()
+      .filter((m) => !m.deleted).length,
+    3,
+  );
+  assert.equal(db.select().from(logs).all().length, 5);
+});
+test("升级补齐别名封面，保留关联、备注和自定义封面", () => {
+  const { db, send, first } = setup();
+  const cover = "data:image/webp;base64,YQ==";
+  const id = send("model", {
+    name: "乐凯彩色 200",
+    iso: 200,
+    notes: "测试卷",
+    cover,
+  });
+  installCatalog(db);
+  const all = db.select().from(models).all();
+  assert.equal(all.length, 4);
+  assert.ok(all.find((m) => m.id === first.modelId)?.cover);
+  assert.equal(all.find((m) => m.id === id)?.cover, cover);
+  assert.equal(all.find((m) => m.id === id)?.notes, "测试卷");
+});

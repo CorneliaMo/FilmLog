@@ -55,3 +55,9 @@ HOSTNAME=127.0.0.1 node .next/standalone/server.js
 ```sh
 npx drizzle-kit generate --dialect sqlite --schema ./lib/schema.ts --out drizzle
 ```
+
+## 内置胶卷型号
+
+首次访问自动导入 Kodak UltraMax 400、Kodak Gold 200、Kodak ColorPlus 200 和 Lucky Color 200（乐凯彩色 200）。图标为 AI 绘制的示意图。导入只写入型号和对应的操作历史，不会增加实体库存。系统操作标记为「系统内置型号导入」，不采集位置。
+
+升级时按 ISO、名称和常用别名匹配，忽略大小写、空格、连字符和下划线。匹配到的现有型号只补空封面，保留原编号、名称、备注和自定义图片。非标准命名可能作为不同型号保留。每款只导入一次，之后可以自由改名、换图、移除封面或删除，重启不会重置。

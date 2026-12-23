@@ -1,3 +1,5 @@
+import { covers } from "./covers.ts";
+import { catalogImports } from "./schema.ts";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -18,7 +20,12 @@ export function connect(path: string) {
 type DB = ReturnType<typeof connect>;
 let cached: DB | undefined;
 export function database() {
-  return (cached ??= connect(process.env.FILMLOG_DB || "data/filmlog.db"));
+  if (!cached) {
+    const db = connect(process.env.FILMLOG_DB || "data/filmlog.db");
+    installCatalog(db);
+    cached = db;
+  }
+  return cached;
 }
 export function inventory() {
   const db = database();
@@ -254,4 +261,68 @@ export function footprint(rollId: number) {
         },
       ];
     });
+}
+
+const catalog = [
+  {
+    key: "ultramax",
+    name: "Kodak UltraMax 400",
+    iso: 400,
+    aliases: ["ultramax", "柯达ultramax"],
+  },
+  {
+    key: "gold",
+    name: "Kodak Gold 200",
+    iso: 200,
+    aliases: ["gold", "柯达gold", "金", "柯达金"],
+  },
+  {
+    key: "colorplus",
+    name: "Kodak ColorPlus 200",
+    iso: 200,
+    aliases: ["colorplus", "柯达colorplus", "柯达易拍"],
+  },
+  {
+    key: "lucky",
+    name: "Lucky Color 200",
+    iso: 200,
+    aliases: ["乐凯彩色", "乐凯", "lucky", "乐凯color", "乐凯彩色负片"],
+  },
+] as const;
+
+// Track each import even for renamed or deleted models. Nested writes use
+// SQLite savepoints, so an interrupted import never leaves a partial catalog.
+export function installCatalog(db: DB) {
+  db.$client
+    .transaction(() => {
+      const existing = db.select().from(models).all();
+      for (const { key, name, iso, aliases } of catalog) {
+        if (
+          !db.insert(catalogImports).values({ key }).onConflictDoNothing().run()
+            .changes
+        )
+          continue;
+        const normalize = (s: string) =>
+          s
+            .normalize("NFKC")
+            .toLowerCase()
+            .replace(/[\s_-]/g, "")
+            .replace(new RegExp("(?:iso)?" + iso + "$"), "");
+        const names = new Set([normalize(name), ...aliases]);
+        const matches = existing.filter(
+          (m) => m.iso === iso && names.has(normalize(m.name)),
+        );
+        const targets = matches.length
+          ? matches.filter((m) => !m.deleted && !m.cover)
+          : [{ name, iso, notes: "" }];
+        for (const target of targets)
+          write(db, {
+            kind: "model",
+            data: { ...target, cover: covers[key] },
+            today: new Date().toISOString().slice(0, 10),
+            location: { error: "系统内置型号导入" },
+          });
+      }
+    })
+    .immediate();
 }
