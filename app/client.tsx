@@ -603,7 +603,13 @@ export default function Client({
         <>
           <header>
             <h1>
-              <Film />
+              <img
+                src="/icon-64.png"
+                alt=""
+                width="27"
+                height="27"
+                style={{ borderRadius: 6 }}
+              />
               {lib ? "胶卷型号" : hist ? "操作历史" : "FilmLog"}
             </h1>
             {!hist && (

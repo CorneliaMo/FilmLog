@@ -46,6 +46,7 @@ npm run dev
 ```sh
 npm run build
 cp -R .next/static .next/standalone/.next/
+cp -R public .next/standalone/
 cp -R drizzle .next/standalone/
 HOSTNAME=127.0.0.1 node .next/standalone/server.js
 ```
