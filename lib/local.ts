@@ -12,7 +12,7 @@ import {
 } from "./operation";
 import type { Roll, Model } from "./schema";
 
-type Mirror = Snapshot & { revision: number };
+type Mirror = Snapshot & { epoch?: string; revision: number };
 export type Blocked = { uuid: string; message: string; remote?: Roll | Model };
 export type State = Mirror & { pending: Operation[]; blocked?: Blocked };
 const db = new Dexie("filmlog-local");
@@ -170,9 +170,11 @@ async function fetchSync(init: RequestInit) {
 async function pull(
   revision?: number,
   cursor = 0,
+  epoch = "",
 ): Promise<(Mirror & { incremental?: boolean }) | undefined> {
   const res = await fetchSync({
     headers: {
+      "x-epoch": epoch,
       "x-filmlog-history": String(cursor),
       "x-filmlog-revision": String(revision ?? -1),
     },
@@ -199,8 +201,9 @@ async function drain() {
     const op = local?.pending[0];
     if (!op) {
       const snapshot = await pull(
-        local?.revision,
-        local?.logs.find((l) => l.id > 0)?.id,
+        local?.epoch === undefined ? undefined : local.revision,
+        local?.epoch === undefined ? 0 : local.logs.find((l) => l.id > 0)?.id,
+        local?.epoch,
       );
       if (snapshot?.incremental && local)
         snapshot.logs.push(...local.logs.filter((l) => l.id > 0));
@@ -219,9 +222,17 @@ async function drain() {
     }
     const res = await fetchSync({
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-filmlog-sync": "1" },
+      headers: {
+        "x-epoch": local?.epoch || "",
+        "Content-Type": "application/json",
+        "x-filmlog-sync": "1",
+      },
       body: JSON.stringify(op),
     });
+    if (res.status === 412) {
+      signal("已恢复 · 旧队列");
+      return;
+    }
     if (res.status === 409) {
       const message = (await res.json()).error;
       const remote = await pull();
