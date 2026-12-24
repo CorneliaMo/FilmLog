@@ -4,6 +4,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
+    environment:
+      - FILMLOG_WEBDAV_URL
+      - FILMLOG_WEBDAV_USERNAME
+      - FILMLOG_WEBDAV_PASSWORD
+      - FILMLOG_WEBDAV_PATH
+      - FILMLOG_BACKUP_PASSWORD
+      - FILMLOG_ADMIN_KEY
     volumes:
       - film-data:/data
 volumes:

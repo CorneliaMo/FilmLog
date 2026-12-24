@@ -148,7 +148,8 @@ export async function save(input: unknown) {
   }
 }
 
-type Status = "连接中" | "已同步" | "离线" | "冲突" | "同步失败";
+type Status =
+  "已恢复 · 旧队列" | "连接中" | "已同步" | "离线" | "冲突" | "同步失败";
 export let status: Status = "连接中";
 function signal(next: Status) {
   status = next;
