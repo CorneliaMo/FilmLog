@@ -80,7 +80,7 @@ export default function MapView({
       draw();
       map.on("zoomend", draw);
       map.on("click", (e) => pick?.(e.latlng.lat, e.latlng.lng));
-      const btn = L.control.scale().addTo(map);
+      L.control.scale().addTo(map);
       const locate = new L.Control({ position: "topright" });
       locate.onAdd = () => {
         const b = document.createElement("button");

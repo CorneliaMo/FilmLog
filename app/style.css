@@ -501,3 +501,10 @@ body .adm-dialog-button {
 .tools button{margin-right:5px}
 .tools summary{padding:8px 0;font-weight:600}
 .tools label{display:block;color:#666}
+.info mark{font-size:10px;padding:2px 5px;vertical-align:middle;white-space:nowrap}
+mark[data-stage="未开封"]{background:#eee;color:#666}
+mark[data-stage="已退卷"]{background:#ffe2c5;color:#944009}
+mark[data-stage="已拍完"]{background:#e1eeff;color:#20599b}
+mark[data-stage="冲扫中"]{background:#eee4fc;color:#60359e}
+mark[data-stage="已归档"]{background:#d8f2e2;color:#196343}
+@media(max-width:380px){header h1{font-size:20px}header .sync{font-size:10px;padding:3px}header .adm-button{padding-inline:6px}}

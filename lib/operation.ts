@@ -135,7 +135,23 @@ export function resolveOperation(db: Inventory, op: Operation) {
   );
   if (r.left < r.total && !r.opened) r.opened = (old as Roll)?.opened || today;
   const prev = old as Roll | undefined;
-  if (r.pins) pinSchema.parse(JSON.parse(r.pins));
+  if (r.pins) {
+    try {
+      pinSchema.parse(JSON.parse(r.pins));
+    } catch {
+      throw new Conflict("足迹格式无效");
+    }
+  }
+  if (
+    prev &&
+    base?.status &&
+    base.status !== prev.status &&
+    "left" in data &&
+    data.left !== base.left
+  )
+    throw new Conflict("胶卷状态已修改");
+  if (prev && base && "status" in data && base.left !== prev.left)
+    throw new Conflict("剩余张数已修改");
   if (!r.status) r.status = !r.left ? "已拍完" : r.opened ? "拍摄中" : "未开封";
   if (
     prev &&

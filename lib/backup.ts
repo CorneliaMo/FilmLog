@@ -121,9 +121,10 @@ export function decode(buf: Buffer, password = pass()): Data {
     request.shape.location.parse(JSON.parse(l.location));
     for (const s of [l.before, l.after])
       if (s)
-        z.record(z.string(), z.union([z.string(), z.number(), z.null()])).parse(
-          JSON.parse(s),
-        );
+        z.record(
+          z.string(),
+          z.union([z.string(), z.number(), z.boolean(), z.null()]),
+        ).parse(JSON.parse(s));
   }
   return data;
 }

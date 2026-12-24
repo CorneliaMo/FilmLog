@@ -185,13 +185,20 @@ export default function Offline() {
           : [{ ...pos, time: row.time, from, to }];
       })
     : [];
-  const label = s.blocked
-    ? "同步冲突"
-    : s.pending.length
-      ? "待同步 " + s.pending.length
-      : network;
+  const label =
+    network === "已恢复 · 旧队列"
+      ? "旧队列"
+      : s.blocked
+        ? "同步冲突"
+        : s.pending.length
+          ? "待同步 " + s.pending.length
+          : network;
   function inspect() {
     if (!s) return;
+    if (network === "已恢复 · 旧队列") {
+      location.hash = "/settings";
+      return;
+    }
     if (s.blocked) return conflict(s);
     void navigator.storage?.persist?.().catch(() => false);
     void sync();

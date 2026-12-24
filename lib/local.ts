@@ -78,6 +78,7 @@ function apply(s: State, op: Operation) {
     s.rolls = [r, ...s.rolls.filter((x) => x.id !== id)];
     const named = (x: Roll) => ({
       ...x,
+      measurement: kind === "frames",
       name: s.models.find((m) => m.id === x.modelId)?.name,
     });
     before = prev && named(prev);

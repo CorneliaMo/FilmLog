@@ -71,13 +71,19 @@ export async function POST(req: Request) {
               const r = data.rolls.find((x) => x.id === l.rollId),
                 from = JSON.parse(l.before || "{}").left,
                 to = JSON.parse(l.after || "{}").left;
-              return r && from > to
+              return r &&
+                from > to &&
+                JSON.parse(l.after!).measurement !== false
                 ? [
                     {
                       code: r.code,
                       time: l.time,
                       from,
                       to,
+                      lat: "",
+                      lng: "",
+                      accuracy: "",
+                      error: "",
                       ...JSON.parse(l.location),
                       name: "",
                       note: "",

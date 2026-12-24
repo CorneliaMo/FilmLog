@@ -407,7 +407,7 @@ function RollForm({
               total: Number(total),
               left: Number(left),
             },
-            (id) => router.replace(r ? "/rolls/" + id : "/"),
+            (id) => router.replace("/rolls/" + id),
           );
         }}
       >
@@ -546,7 +546,7 @@ export default function Client({
         <Cover src={model(a).cover} />
         <div className="info">
           <b>
-            {a.code} <mark>{a.status}</mark>
+            {a.code} <mark data-stage={a.status}>{a.status}</mark>
           </b>
           <span>{model(a).name}</span>
           <strong>剩余 {a.left} 张</strong>
@@ -587,6 +587,14 @@ export default function Client({
             <Back title="胶卷详情" />
             {card(r)}
             <Life key={r.updated} r={r} />
+            {r.status === "已退卷" && logs.find((l) => l.kind === "已退卷") && (
+              <article>
+                退卷于{" "}
+                {dayjs(logs.find((l) => l.kind === "已退卷")!.time).format(
+                  "YYYY-MM-DD HH:mm",
+                )}
+              </article>
+            )}
             <article>
               <a className="edit" href={"#/" + route + "/edit"}>
                 编辑胶卷 ›
@@ -913,13 +921,7 @@ function Trails({
       return [];
     const from = JSON.parse(l.before).left,
       to = JSON.parse(l.after).left;
-    if (
-      !(from > to) ||
-      (l.kind === "修改胶卷" &&
-        l.operationId &&
-        "status" in JSON.parse(l.after))
-    )
-      return [];
+    if (!(from > to) || JSON.parse(l.after).measurement === false) return [];
     const key = l.operationId || String(l.id),
       pins = JSON.parse(r.pins || "{}"),
       pin = pins[key] || {},
@@ -1029,6 +1031,7 @@ function PinForm({
   item: {
     key: string;
     r: Roll;
+    time: number;
     pins: Record<string, Pin>;
     pin: Pin;
     lat?: number;
@@ -1071,6 +1074,9 @@ function PinForm({
         });
       }}
     >
+      <b>
+        {dayjs(x.time).format("YYYY-MM-DD HH:mm")} · {x.r.code}
+      </b>
       <a href={"#/rolls/" + x.r.id}>查看胶卷 {x.r.code} ›</a>
       <input name="name" placeholder="地点名称" defaultValue={x.pin.name} />
       <input name="note" placeholder="拍摄备注" defaultValue={x.pin.note} />

@@ -114,7 +114,7 @@ export function write(db: DB, raw: unknown, op?: Operation) {
       if (key.id)
         check(old && !old.deleted && old.updated === key.updated, stale);
       const values = roll.parse(
-        kind === "roll"
+        kind === "roll" || (kind === "frames" && op)
           ? data
           : { ...old, left: kind === "frames" ? data.left : old?.left },
       );
@@ -174,7 +174,9 @@ export function write(db: DB, raw: unknown, op?: Operation) {
         m.id,
         saved.id,
         old && { ...old, name: getModel(old.modelId)?.name },
-        saved.deleted ? null : { ...saved, name: m.name },
+        saved.deleted
+          ? null
+          : { ...saved, measurement: kind === "frames", name: m.name },
       );
       return saved.id;
     },
