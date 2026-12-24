@@ -74,14 +74,16 @@ export async function run(manual = false) {
   const db = database(),
     cfg = settings(),
     now = Date.now();
-  const date = dayjs(
-    now + 8 * 3600000 - new Date().getTimezoneOffset() * -60000,
-  );
-  let slot = date.hour(cfg.hour).minute(cfg.minute).second(0).millisecond(0);
-  if (slot.isAfter(date)) slot = slot.subtract(1, "day");
-  if (cfg.day >= 0) slot = slot.subtract((slot.day() - cfg.day + 7) % 7, "day");
-  if (!manual && (!cfg.enabled || Number(get(db, "checked")) >= slot.valueOf()))
-    return;
+  const day = 86400000,
+    offset = 8 * 3600000;
+  let slot =
+    Math.floor((now + offset) / day) * day -
+    offset +
+    (cfg.hour * 60 + cfg.minute) * 60000;
+  if (slot > now) slot -= day;
+  if (cfg.day >= 0)
+    slot -= ((new Date(slot + offset).getUTCDay() - cfg.day + 7) % 7) * day;
+  if (!manual && (!cfg.enabled || Number(get(db, "checked")) >= slot)) return;
   const token = String(now);
   if (
     !db.$client

@@ -306,3 +306,13 @@ export async function resolve(
   });
   await sync();
 }
+
+export async function discardOld(expected: State) {
+  const fresh = await pull();
+  if (!fresh || fresh.epoch === (expected.epoch || "")) throw Error();
+  await db.transaction("rw", state, async () => {
+    if (JSON.stringify(await read()) !== JSON.stringify(expected))
+      throw Error();
+    await state.put({ ...fresh, pending: [] }, "main");
+  });
+}

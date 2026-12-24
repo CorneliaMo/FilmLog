@@ -1,4 +1,6 @@
 "use client";
+import Settings from "./settings";
+import { Settings as Gear } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 function useRouter() {
@@ -574,7 +576,12 @@ export default function Client({
   );
   return (
     <main>
-      {detail ? (
+      {route === "settings" ? (
+        <>
+          <Back title="数据与备份" />
+          <Settings />
+        </>
+      ) : detail ? (
         r && !route.endsWith("edit") ? (
           <>
             <Back title="胶卷详情" />
@@ -633,6 +640,11 @@ export default function Client({
                     : "FilmLog"}
             </h1>
             {badge}
+            {!map && !lib && !hist && (
+              <a href="#/settings" aria-label="设置">
+                <Gear size={20} />
+              </a>
+            )}
             {!hist && !map && (
               <Button
                 color="primary"
