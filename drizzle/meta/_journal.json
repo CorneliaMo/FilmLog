@@ -22,6 +22,13 @@
       "when": 1798027849179,
       "tag": "0002_offline",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798200000000,
+      "tag": "0003_life",
+      "breakpoints": true
     }
   ]
 }

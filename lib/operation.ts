@@ -26,7 +26,33 @@ export const model = z.object({
     .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/)
     .nullable(),
 });
+export const stages = [
+  "未开封",
+  "拍摄中",
+  "已退卷",
+  "已拍完",
+  "冲扫中",
+  "已归档",
+] as const;
+export const pinSchema = z.record(
+  z.string(),
+  z.object({
+    name: z.string(),
+    note: z.string(),
+    excluded: z.boolean(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+  }),
+);
 export const roll = z.object({
+  status: z.enum(stages).nullable().default(null),
+  finishedAt: count.nullable().default(null),
+  developingAt: count.nullable().default(null),
+  archivedAt: count.nullable().default(null),
+  lab: z.string().nullable().default(null),
+  developCost: count.nullable().default(null),
+  developNotes: z.string().nullable().default(null),
+  pins: z.string().nullable().default(null),
   code: z.string().min(1).toUpperCase(),
   modelId: id,
   notes: z.string(),
@@ -79,7 +105,8 @@ export function resolveOperation(db: Inventory, op: Operation) {
     for (const field of Object.keys(current)) {
       if (!del && (!(field in data) || base[field] === data[field])) continue;
       check(
-        current[field] === base[field] ||
+        (!(field in base) && del) ||
+          current[field] === base[field] ||
           (!del && current[field] === data[field]),
         "同一字段已被修改 · " + field,
       );
@@ -107,5 +134,30 @@ export function resolveOperation(db: Inventory, op: Operation) {
     "请选择有效型号",
   );
   if (r.left < r.total && !r.opened) r.opened = (old as Roll)?.opened || today;
+  const prev = old as Roll | undefined;
+  if (r.pins) pinSchema.parse(JSON.parse(r.pins));
+  if (!r.status) r.status = !r.left ? "已拍完" : r.opened ? "拍摄中" : "未开封";
+  if (
+    prev &&
+    !("status" in data) &&
+    prev.left !== r.left &&
+    ["未开封", "拍摄中"].includes(r.status)
+  ) {
+    check(!base?.status || base.status === prev.status, "胶卷状态已修改");
+    r.status = r.left ? "拍摄中" : "已拍完";
+  }
+  if (r.status === "未开封" && r.opened && !("status" in data))
+    r.status = "拍摄中";
+  if (r.status === "未开封") {
+    check(r.left === r.total, "已使用的胶卷无法标为未开封");
+    r.opened = null;
+  }
+  if (r.status === "拍摄中" || r.status === "已退卷") {
+    check(r.left > 0, "没有剩余张数");
+    r.opened ??= today;
+  }
+  if (stages.indexOf(r.status) >= 3) r.finishedAt ??= op.time;
+  if (r.status === "冲扫中") r.developingAt ??= op.time;
+  if (r.status === "已归档") r.archivedAt ??= op.time;
   return { ...r, ...version };
 }

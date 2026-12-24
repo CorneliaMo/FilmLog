@@ -164,9 +164,13 @@ export function write(db: DB, raw: unknown, op?: Operation) {
           ? "删除胶卷"
           : !old
             ? "新增胶卷"
-            : kind === "frames"
-              ? "更新剩余张数"
-              : "修改胶卷",
+            : old.status !== saved.status
+              ? saved.status || "修改状态"
+              : old.pins !== saved.pins
+                ? "修正足迹"
+                : kind === "frames"
+                  ? "更新剩余张数"
+                  : "修改胶卷",
         m.id,
         saved.id,
         old && { ...old, name: getModel(old.modelId)?.name },

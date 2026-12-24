@@ -22,6 +22,14 @@ export const rolls = sqliteTable("rolls", {
   opened: text(),
   total: int().notNull(),
   left: int().notNull(),
+  status: text(),
+  finishedAt: int(),
+  developingAt: int(),
+  archivedAt: int(),
+  lab: text(),
+  developCost: int(),
+  developNotes: text(),
+  pins: text(),
   usedAt: int(),
 });
 export const logs = sqliteTable("logs", {
