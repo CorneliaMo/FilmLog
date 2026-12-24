@@ -534,7 +534,8 @@ export default function Client({
         ? ["拍摄中", "已退卷"].includes(a.status || "拍摄中")
         : filter === a.status),
   );
-  const lib = route === "models",
+  const map = route === "map",
+    lib = route === "models",
     hist = route === "history",
     detail = route.startsWith("rolls/");
   const card = (a: Roll) => (
@@ -600,14 +601,11 @@ export default function Client({
               </p>
               {r.notes}
             </article>
-            {points.length > 0 && (
-              <article>
-                <button onClick={() => toggleMap(!showMap)}>
-                  <MapPin size={18} /> 胶卷足迹 · {points.length} 次记录{" "}
-                  {showMap ? "收起" : "展开"}
-                </button>
-                {showMap && <MapView {...points[0]} points={points} />}
-              </article>
+            <Button block onClick={() => toggleMap(!showMap)}>
+              胶卷足迹 {showMap ? "收起" : "展开"}
+            </Button>
+            {showMap && (
+              <Trails logs={logs} models={models} rolls={rolls} current={r} />
             )}
             <h3>操作历史</h3>
             <Timeline key={logs[0]?.id} logs={logs} roll={r.id} />
@@ -626,10 +624,16 @@ export default function Client({
                 height="27"
                 style={{ borderRadius: 6 }}
               />
-              {lib ? "胶卷型号" : hist ? "操作历史" : "FilmLog"}
+              {map
+                ? "胶片足迹"
+                : lib
+                  ? "胶卷型号"
+                  : hist
+                    ? "操作历史"
+                    : "FilmLog"}
             </h1>
             {badge}
-            {!hist && (
+            {!hist && !map && (
               <Button
                 color="primary"
                 onClick={() => (lib ? edit(null) : router.push("/rolls/new"))}
@@ -639,7 +643,9 @@ export default function Client({
               </Button>
             )}
           </header>
-          {hist ? (
+          {map ? (
+            <Trails logs={logs} models={models} rolls={rolls} />
+          ) : hist ? (
             <Timeline logs={logs} rolls={rolls} />
           ) : (
             <>
@@ -699,6 +705,7 @@ export default function Client({
               {[
                 ["/", "胶卷", Film],
                 ["/models", "型号", Grid2X2],
+                ["/map", "足迹", MapPin],
                 ["/history", "历史", History],
               ].map(([key, title, Icon]) => (
                 <TabBar.Item
@@ -863,5 +870,224 @@ function Life({ r }: { r: Roll }) {
         </form>
       )}
     </article>
+  );
+}
+
+function Trails({
+  logs,
+  rolls,
+  models,
+  current,
+}: Pick<Props, "logs" | "rolls" | "models" | "current">) {
+  const [code, C] = useState(""),
+    [model, M] = useState(""),
+    [start, S] = useState(""),
+    [end, E] = useState(""),
+    [selected, P] = useState(""),
+    [line, L] = useState(false),
+    [pos, G] = useState("");
+  const entries = logs.flatMap((l) => {
+    const r = rolls.find((r) => r.id === l.rollId),
+      date = dayjs(l.time).format("YYYY-MM-DD");
+    if (
+      !r ||
+      !l.before ||
+      !l.after ||
+      !r.code.includes(code.toUpperCase()) ||
+      (model && String(r.modelId) !== model) ||
+      date < start ||
+      (end && date > end)
+    )
+      return [];
+    const from = JSON.parse(l.before).left,
+      to = JSON.parse(l.after).left;
+    if (
+      !(from > to) ||
+      (l.kind === "修改胶卷" &&
+        l.operationId &&
+        "status" in JSON.parse(l.after))
+    )
+      return [];
+    const key = l.operationId || String(l.id),
+      pins = JSON.parse(r.pins || "{}"),
+      pin = pins[key] || {},
+      loc = { ...JSON.parse(l.location), ...pin };
+    return [
+      {
+        key,
+        r,
+        pins,
+        pin,
+        time: l.time,
+        from,
+        to,
+        lat: loc.lat,
+        lng: loc.lng,
+        accuracy: loc.accuracy || 0,
+      },
+    ];
+  });
+  const pts = entries.filter((x) => !x.pin.excluded && x.lat != null);
+  const x = entries.find((x) => x.key === selected);
+  function pick(k: string) {
+    P(k);
+    G("");
+  }
+  return (
+    <article className="tools">
+      {!current && (
+        <details>
+          <summary>筛选 · {entries.length} 次记录</summary>
+          <input
+            placeholder="胶卷编号"
+            value={code}
+            onChange={(e) => C(e.target.value)}
+          />
+          <select value={model} onChange={(e) => M(e.target.value)}>
+            <option value="">所有型号</option>
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <label>
+            从<input type="date" onChange={(e) => S(e.target.value)} />
+          </label>
+          <label>
+            至<input type="date" onChange={(e) => E(e.target.value)} />
+          </label>
+        </details>
+      )}
+      {pts.length > 0 || x ? (
+        <MapView
+          lat={pts[0]?.lat ?? 30}
+          lng={pts[0]?.lng ?? 110}
+          accuracy={0}
+          points={pts}
+          line={line}
+          select={pick}
+          pick={x ? (a, b) => G(a + "," + b) : undefined}
+        />
+      ) : (
+        <p>暂无定位，可从列表补充</p>
+      )}
+      {current && (
+        <Button size="small" onClick={() => L(!line)}>
+          {line ? "隐藏" : "连接"}记录顺序
+        </Button>
+      )}
+      {x && <PinForm key={x.key} item={x} pos={pos} close={() => pick("")} />}
+      {entries.map((e) => (
+        <button
+          key={e.key}
+          onClick={() => pick(e.key)}
+          style={{ textAlign: "left", paddingBlock: 8 }}
+        >
+          <b>
+            {e.r.code} · {e.from} → {e.to} 张
+          </b>
+          　{dayjs(e.time).format("YY/MM/DD HH:mm")}
+          <p>
+            {e.pin.excluded
+              ? "已排除"
+              : e.pin.name ||
+                (e.lat == null
+                  ? "补充地点"
+                  : e.lat.toFixed(4) + ", " + e.lng.toFixed(4))}{" "}
+            {e.pin.note}
+          </p>
+        </button>
+      ))}
+    </article>
+  );
+}
+type Pin = {
+  name: string;
+  note: string;
+  excluded: boolean;
+  lat?: number;
+  lng?: number;
+};
+function PinForm({
+  item: x,
+  pos,
+  close,
+}: {
+  item: {
+    key: string;
+    r: Roll;
+    pins: Record<string, Pin>;
+    pin: Pin;
+    lat?: number;
+    lng?: number;
+  };
+  pos: string;
+  close: () => void;
+}) {
+  const { commit } = useWrite();
+  function update(pin?: Pin) {
+    const pins = { ...x.pins };
+    if (pin) pins[x.key] = pin;
+    else delete pins[x.key];
+    commit(
+      "roll",
+      { id: x.r.id, updated: x.r.updated, pins: JSON.stringify(pins) },
+      close,
+    );
+  }
+  return (
+    <form
+      className="tools"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const d = new FormData(e.currentTarget),
+          v = String(d.get("pos")).trim(),
+          [lat, lng] = v.split(",").map(Number);
+        if (
+          v &&
+          (!Number.isFinite(lat + lng) ||
+            Math.abs(lat) > 90 ||
+            Math.abs(lng) > 180)
+        )
+          return Toast.show("请填写纬度,经度");
+        update({
+          name: String(d.get("name")),
+          note: String(d.get("note")),
+          excluded: d.has("hide"),
+          ...(v ? { lat, lng } : {}),
+        });
+      }}
+    >
+      <a href={"#/rolls/" + x.r.id}>查看胶卷 {x.r.code} ›</a>
+      <input name="name" placeholder="地点名称" defaultValue={x.pin.name} />
+      <input name="note" placeholder="拍摄备注" defaultValue={x.pin.note} />
+      <input
+        name="pos"
+        key={pos}
+        placeholder="点地图或输入纬度,经度"
+        defaultValue={pos || (x.lat != null ? x.lat + "," + x.lng : "")}
+      />
+      <label>
+        <input
+          style={{ width: 18 }}
+          type="checkbox"
+          name="hide"
+          defaultChecked={x.pin.excluded}
+        />{" "}
+        未拍摄，排除出地图
+      </label>
+      <div>
+        <Button type="submit" color="primary">
+          保存
+        </Button>
+        <Button type="button" onClick={() => update()}>
+          重置
+        </Button>
+        <Button type="button" onClick={close}>
+          关闭
+        </Button>
+      </div>
+    </form>
   );
 }

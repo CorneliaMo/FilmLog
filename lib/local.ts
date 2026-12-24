@@ -88,9 +88,9 @@ function apply(s: State, op: Operation) {
       ? "删除胶卷"
       : !old
         ? "新增胶卷"
-        : prev.status !== r.status
+        : prev?.status !== r.status
           ? r.status || "修改状态"
-          : prev.pins !== r.pins
+          : prev?.pins !== r.pins
             ? "修正足迹"
             : kind === "frames"
               ? "更新剩余张数"
