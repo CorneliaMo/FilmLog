@@ -14,6 +14,13 @@ function conflict(s: State) {
   const fields: Record<string, string> = {
     left: "剩余张数",
     total: "总张数",
+    status: "状态",
+    lab: "冲扫店",
+    developNotes: "冲扫 / 退卷备注",
+    developCost: "冲扫费用",
+    finishedAt: "拍完时间",
+    developingAt: "送冲时间",
+    archivedAt: "归档时间",
     code: "编号",
     modelId: "型号",
     name: "名称",

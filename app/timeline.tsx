@@ -7,6 +7,13 @@ import dynamic from "next/dynamic";
 import type { LogEntry, Roll } from "../lib/schema";
 const MapView = dynamic(() => import("./map"), { ssr: false });
 const fields: Record<string, string> = {
+  status: "状态",
+  lab: "冲扫店",
+  developNotes: "冲扫 / 退卷备注",
+  developCost: "冲扫费用",
+  finishedAt: "拍完时间",
+  developingAt: "送冲时间",
+  archivedAt: "归档时间",
   code: "编号",
   name: "产品名",
   modelId: "型号 ID",
@@ -20,7 +27,9 @@ const fields: Record<string, string> = {
 };
 function show(key: string, value: unknown) {
   if (value == null || value === "") return "—";
-  if (key === "price") return "¥" + (Number(value) / 100).toFixed(2);
+  if (key.endsWith("At")) return dayjs(Number(value)).format("YYYY-MM-DD");
+  if (key === "price" || key === "developCost")
+    return "¥" + (Number(value) / 100).toFixed(2);
   if (key === "cover")
     return <img className="cover" alt="封面" src={String(value)} />;
   return String(value);

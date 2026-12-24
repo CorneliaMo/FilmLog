@@ -530,11 +530,9 @@ export default function Client({
   const list = rolls.filter(
     (a) =>
       match(a.code + " " + model(a).name) &&
-      (filter === "已拍完"
-        ? a.left === 0
-        : filter === "未开封"
-          ? !a.opened
-          : a.left > 0),
+      (filter === "最近使用"
+        ? ["拍摄中", "已退卷"].includes(a.status || "拍摄中")
+        : filter === a.status),
   );
   const lib = route === "models",
     hist = route === "history",
@@ -544,7 +542,9 @@ export default function Client({
       <a href={"#/rolls/" + a.id}>
         <Cover src={model(a).cover} />
         <div className="info">
-          <b>{a.code}</b>
+          <b>
+            {a.code} <mark>{a.status}</mark>
+          </b>
           <span>{model(a).name}</span>
           <strong>剩余 {a.left} 张</strong>
           <small>
@@ -559,8 +559,15 @@ export default function Client({
           </div>
         </div>
       </a>
-      <Button color="primary" onClick={() => open(a)}>
-        更新张数
+      <Button
+        color="primary"
+        onClick={() =>
+          !detail && a.status !== "拍摄中"
+            ? router.push("/rolls/" + a.id)
+            : open(a)
+        }
+      >
+        {!detail && a.status !== "拍摄中" ? "查看详情" : "更新张数"}
       </Button>
     </div>
   );
@@ -571,6 +578,7 @@ export default function Client({
           <>
             <Back title="胶卷详情" />
             {card(r)}
+            <Life key={r.updated} r={r} />
             <article>
               <a className="edit" href={"#/" + route + "/edit"}>
                 编辑胶卷 ›
@@ -669,7 +677,7 @@ export default function Client({
               ) : (
                 <>
                   <Tabs activeKey={filter} onChange={tab}>
-                    {["最近使用", "未开封", "已拍完"].map((k) => (
+                    {["最近使用", ...stages].map((k) => (
                       <Tabs.Tab title={k} key={k} />
                     ))}
                   </Tabs>
@@ -710,5 +718,150 @@ export default function Client({
         <Frames r={frames} m={model(frames)} close={() => open(undefined)} />
       )}
     </main>
+  );
+}
+
+import { stages } from "../lib/operation";
+function Life({ r }: { r: Roll }) {
+  const { commit, busy } = useWrite();
+  const [target, set] = useState("");
+  const actions: Record<string, string[]> = {
+    未开封: ["拍摄中"],
+    拍摄中: ["已退卷", "已拍完"],
+    已退卷: ["拍摄中", "已拍完"],
+    已拍完: ["冲扫中", "已归档"],
+    冲扫中: ["已归档"],
+  };
+  const labels: Record<string, string> = {
+    拍摄中: r.status === "已退卷" ? "重新装卷" : "装卷",
+    已退卷: "中途退卷",
+    已拍完: "结束拍摄",
+    冲扫中: "送冲",
+    已归档: "归档",
+  };
+  return (
+    <article className="tools">
+      <b>
+        {r.status} · 已用 {r.total - r.left} 张
+      </b>
+      {r.status === "已退卷" && (
+        <p>
+          上次退卷后剩余 {r.left} 张。请按相机过片方式确认位置，避免重复曝光。
+        </p>
+      )}
+      {r.lab && <span>{r.lab}</span>}
+      {r.developCost != null && <span>冲扫 ¥{r.developCost / 100}</span>}
+      {r.developNotes}
+      {(["developingAt", "archivedAt"] as const).map((k, i) =>
+        r[k] ? (
+          <span key={k}>
+            {i ? "归档" : "送冲"} · {dayjs(r[k]).format("YYYY-MM-DD")}
+          </span>
+        ) : null,
+      )}
+      <div>
+        {(actions[r.status || ""] || []).map((x) => (
+          <Button size="small" key={x} color="primary" onClick={() => set(x)}>
+            {labels[x]}
+          </Button>
+        ))}{" "}
+        <Button size="small" onClick={() => set(r.status || "拍摄中")}>
+          修正 / 补录
+        </Button>
+      </div>
+      {target && (
+        <form
+          className="tools"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = new FormData(e.currentTarget);
+            const date = (k: string) =>
+              d.get(k) ? dayjs(String(d.get(k))).valueOf() : null;
+            commit(
+              "roll",
+              {
+                id: r.id,
+                updated: r.updated,
+                status: target,
+                lab: d.get("lab"),
+                developNotes: d.get("developNotes"),
+                developCost: d.get("cost")
+                  ? Math.round(Number(d.get("cost")) * 100)
+                  : null,
+                developingAt: date("start"),
+                archivedAt: date("end"),
+                left: Number(d.get("left")),
+              },
+              () => set(""),
+            );
+          }}
+        >
+          <label>
+            更新状态
+            <select value={target} onChange={(e) => set(e.target.value)}>
+              {stages.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            校准剩余张数
+            <input
+              name="left"
+              type="number"
+              min="0"
+              max={r.total}
+              required
+              defaultValue={r.left}
+            />
+          </label>
+          <details open={["冲扫中", "已归档"].includes(target)}>
+            <summary>冲扫与退卷备注</summary>
+            <input name="lab" placeholder="冲扫店" defaultValue={r.lab || ""} />
+            <input
+              name="cost"
+              type="number"
+              min="0"
+              step=".01"
+              placeholder="冲扫费用（元）"
+              defaultValue={r.developCost == null ? "" : r.developCost / 100}
+            />
+            <label>
+              送冲日期
+              <input
+                type="date"
+                name="start"
+                defaultValue={
+                  r.developingAt
+                    ? dayjs(r.developingAt).format("YYYY-MM-DD")
+                    : ""
+                }
+              />
+            </label>
+            <label>
+              归档日期
+              <input
+                type="date"
+                name="end"
+                defaultValue={
+                  r.archivedAt ? dayjs(r.archivedAt).format("YYYY-MM-DD") : ""
+                }
+              />
+            </label>
+            <input
+              name="developNotes"
+              placeholder="备注"
+              defaultValue={r.developNotes || ""}
+            />
+          </details>
+          <Button type="submit" loading={busy} color="primary">
+            确认更新
+          </Button>
+          <Button type="button" onClick={() => set("")}>
+            取消
+          </Button>
+        </form>
+      )}
+    </article>
   );
 }
