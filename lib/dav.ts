@@ -1,7 +1,13 @@
 import { database } from "./store.ts";
 import { encode, snapshot, get, put, hash, pass } from "./backup.ts";
 import { z } from "zod";
-import dayjs from "dayjs";
+class DavError extends Error {
+  status: number;
+  constructor(method: string, status: number) {
+    super(method + " HTTP " + status);
+    this.status = status;
+  }
+}
 import { randomUUID } from "node:crypto";
 const env = process.env;
 export const schedule = z.object({
@@ -23,6 +29,7 @@ export async function dav(
   name = "",
   body?: Buffer,
   dest?: string,
+  pathOnly = false,
 ) {
   const base = new URL(env.FILMLOG_WEBDAV_URL!);
   base.pathname =
@@ -44,14 +51,22 @@ export async function dav(
             (env.FILMLOG_WEBDAV_PASSWORD || ""),
         ).toString("base64"),
       ...(method === "PROPFIND" ? { Depth: "1" } : {}),
+      ...(method === "PUT" && valid.test(name) ? { "If-None-Match": "*" } : {}),
       ...(dest
-        ? { Destination: new URL(dest, base).href, Overwrite: "F" }
+        ? {
+            Destination: pathOnly
+              ? new URL(dest, base).pathname
+              : new URL(dest, base).href,
+            Overwrite: "F",
+          }
         : {}),
     },
     body: body ? new Uint8Array(body) : undefined,
   });
-  if (!response.ok && !(method === "MKCOL" && response.status === 405))
-    throw Error("WebDAV HTTP " + response.status);
+  if (!response.ok && !(method === "MKCOL" && response.status === 405)) {
+    await response.body?.cancel();
+    throw new DavError(method, response.status);
+  }
   return response;
 }
 export async function list() {
@@ -69,6 +84,37 @@ export async function list() {
 export async function download(name: string) {
   if (!valid.test(name)) throw Error();
   return Buffer.from(await (await dav("GET", name)).arrayBuffer());
+}
+// A TLS-terminating proxy can leave mod_dav comparing two different schemes.
+// Keep MOVE atomic where possible. Never replace an existing final file.
+async function publish(name: string, buf: Buffer) {
+  const tmp = name + ".tmp";
+  for (const pathOnly of [false, true]) {
+    try {
+      await dav("MOVE", tmp, undefined, name, pathOnly);
+      break;
+    } catch (error) {
+      if (!(error instanceof DavError)) throw error;
+      if (!pathOnly && error.status === 502) continue;
+      if (error.status !== 412) {
+        if (
+          ![405, 501, 502].includes(error.status) &&
+          !(pathOnly && error.status === 400)
+        )
+          throw error;
+        try {
+          await dav("PUT", name, buf);
+        } catch (e) {
+          if (!(e instanceof DavError && e.status === 412)) throw e;
+        }
+      }
+      // A previous attempt may have succeeded but lost its response.
+      if (!buf.equals(await download(name))) throw Error("远端文件内容不一致");
+      await dav("DELETE", tmp).catch(() => {});
+      return;
+    }
+  }
+  if (!buf.equals(await download(name))) throw Error("远端文件内容不一致");
 }
 export async function run(manual = false) {
   const db = database(),
@@ -125,8 +171,7 @@ export async function run(manual = false) {
           )
         )
           throw Error();
-        await dav("MOVE", name + ".tmp", undefined, name);
-        if (!buf.equals(await download(name))) throw Error();
+        await publish(name, buf);
         put(db, "file", name);
         put(db, "lastHash", digest);
         put(db, "success", token);
@@ -147,7 +192,13 @@ export async function run(manual = false) {
       }
     }
   } catch (e) {
-    put(db, "message", "备份失败，请检查 WebDAV");
+    put(
+      db,
+      "message",
+      e instanceof DavError
+        ? "备份失败 · " + e.message
+        : "备份失败，请检查 WebDAV",
+    );
     put(db, "checked", token);
     throw e;
   } finally {

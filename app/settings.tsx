@@ -232,8 +232,11 @@ export default function Settings() {
                   </Button>
                 </form>
                 {button("立即备份", async () => {
-                  await api("run");
-                  await refresh();
+                  try {
+                    await api("run");
+                  } finally {
+                    await refresh();
+                  }
                 })}
                 {button("测试连接 · 列出备份", async () => {
                   F(await (await api("list")).json());

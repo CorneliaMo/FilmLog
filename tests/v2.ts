@@ -73,20 +73,28 @@ test("加密恢复、错误密钥、损坏和事务回滚", () => {
   assert.deepEqual(snapshot(db), data);
 });
 test("WebDAV 写入、读回、清理及无变更跳过", async () => {
+  let mode = "normal",
+    fallback = 0;
   const files = new Map<string, Buffer>();
   const server = createServer(async (req, res) => {
     const path = req.url!,
       method = req.method;
     if (method === "PUT") {
+      if (!path.endsWith(".tmp")) {
+        assert.equal(req.headers["if-none-match"], "*");
+        fallback++;
+      }
       const arr = [];
       for await (const c of req) arr.push(c);
       files.set(path, Buffer.concat(arr));
     }
     if (method === "MOVE") {
-      files.set(
-        new URL(String(req.headers.destination)).pathname,
-        files.get(path)!,
-      );
+      const dest = String(req.headers.destination);
+      if (mode === "blocked" || (mode === "proxy" && !dest.startsWith("/"))) {
+        res.writeHead(502).end();
+        return;
+      }
+      files.set(new URL(dest, "http://localhost").pathname, files.get(path)!);
       files.delete(path);
     }
     if (method === "DELETE") files.delete(path);
@@ -110,7 +118,16 @@ test("WebDAV 写入、读回、清理及无变更跳过", async () => {
       JSON.stringify({ ...settings(), enabled: true, keep: 1 }),
     );
     await run(true);
+    mode = "proxy";
     await run(true);
+    assert.equal(fallback, 0);
+    mode = "blocked";
+    await run(true);
+    assert.equal(fallback, 1);
+    assert.deepEqual(
+      decode(files.get("/FilmLog/" + get(db, "file"))!),
+      snapshot(db),
+    );
     assert.equal(files.size, 1);
     assert.equal((await list()).length, 1);
     put(db, "checked", "");
